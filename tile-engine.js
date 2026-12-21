@@ -28,14 +28,20 @@ async function sendStrawpageMessage() {
 			body: JSON.stringify({ message }),
 		});
 		if (!response.ok) {
-			const result = await response.json().catch(() => ({}));
-			throw new Error(result.error || `Message could not be sent (${response.status}).`);
+			const responseText = await response.text();
+			let result = {};
+			try {
+				result = responseText ? JSON.parse(responseText) : {};
+			} catch {
+				// Reverse proxies may return HTML or plain text instead of JSON.
+			}
+			throw new Error(result.error || responseText.slice(0, 300) || `Message could not be sent (${response.status}).`);
 		}
 
 		strawpageBox.value = "";
 		strawpageStatus.textContent = "Message sent.";
 	} catch (error) {
-		console.error("Sending the Strawpage message failed:", error);
+		console.error("Sending the message failed:", error);
 		strawpageStatus.textContent = error.message || "Message could not be sent. Please try again.";
 	} finally {
 		strawpageButton.disabled = false;

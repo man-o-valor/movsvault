@@ -50,9 +50,10 @@ async function readJsonBody(request) {
 function getWebhookUrl() {
 	try {
 		const webhookUrl = new URL(process.env.DISCORD_WEBHOOK_URL);
+		const allowedWebhookHosts = new Set(["discord.com", "discordapp.com", "ptb.discord.com", "canary.discord.com"]);
 		if (
 			webhookUrl.protocol !== "https:" ||
-			webhookUrl.hostname !== "discord.com" ||
+			!allowedWebhookHosts.has(webhookUrl.hostname) ||
 			!/^\/api\/webhooks\/\d+\/[^/]+$/.test(webhookUrl.pathname)
 		) {
 			return null;
