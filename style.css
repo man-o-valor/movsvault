@@ -87,7 +87,7 @@ h1 {
 		-0.1ch 0.3ch #0c2e44,
 		0ch 0.3ch #0c2e44;
 	display: inline-block;
-	background-color: #5ac54f;
+	background-color: #f1f3f6;
 	padding: 0.1ch 0.2ch 0.4ch 0.3ch;
 	font-size: calc(var(--tile-display-size, 50px) * 0.82345);
 	white-space: nowrap;
@@ -107,7 +107,7 @@ h1 {
 	color: #0c2e44;
 	border: 0;
 	border-radius: 0;
-	outline: calc(var(--tile-display-size, 50px) / 8) solid #5ac54f;
+	outline: calc(var(--tile-display-size, 50px) / 8) solid #f1f3f6;
 	outline-offset: 0;
 	font-family: "MovType", sans-serif;
 	font-size: clamp(12px, calc(var(--tile-display-size, 50px) * 0.6), 48px);
@@ -150,7 +150,7 @@ h1 {
 	font-family: "MovType", sans-serif;
 	font-size: clamp(12px, calc(var(--tile-display-size, 50px) * 0.34), 24px);
 	image-rendering: pixelated;
-	outline: calc(var(--tile-display-size, 50px) / 8) solid #5ac54f;
+	outline: calc(var(--tile-display-size, 50px) / 8) solid #f1f3f6;
 	outline-offset: 0;
 	z-index: 2;
 }

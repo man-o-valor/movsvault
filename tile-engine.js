@@ -299,7 +299,7 @@ async function renderMap(mapLayers) {
 	await new Promise((resolve, reject) => {
 		tileset.onload = resolve;
 		tileset.onerror = reject;
-		tileset.src = "tileset.png";
+		tileset.src = "tilesets/tileset-winter.png";
 	});
 
 	const columns = Math.floor(tileset.width / tileSize);
