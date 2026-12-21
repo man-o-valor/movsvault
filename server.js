@@ -102,7 +102,7 @@ async function handleSubmission(request, response) {
 		return sendJson(response, 400, { error: "Invalid request body." });
 	}
 
-	if (typeof body.message !== "string" || !body.message.trim() || body.message.length > 2000) {
+	if (body?.message == undefined || typeof body.message !== "string" || !body.message.trim() || body.message.length > 2000) {
 		return sendJson(response, 400, { error: "Message must contain 1 to 2000 characters." });
 	}
 
@@ -113,6 +113,7 @@ async function handleSubmission(request, response) {
 	webhookUrl.searchParams.set("with_components", "true");
 	webhookUrl.searchParams.set("wait", "true");
 
+	console.log(`${ip} said:\n${body.message}`)
 	const ipColor = getIpColor(getClientIp(request));
 
 	const discordMessage = {
@@ -197,7 +198,7 @@ async function serveStaticFile(request, response, pathname) {
 
 const server = http.createServer(async (request, response) => {
 	const requestUrl = new URL(request.url, "http://localhost");
-	if (request.method === "POST" && requestUrl.pathname === "/api/strawpage") {
+	if (request.method === "POST" && requestUrl.pathname === "/api/gimmick") {
 		return handleSubmission(request, response);
 	}
 	return serveStaticFile(request, response, requestUrl.pathname);

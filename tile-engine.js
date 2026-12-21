@@ -7,22 +7,22 @@ const maximumTileDisplaySize = 50;
 const minimumTilesAcross = 16;
 const textBoxes = document.querySelectorAll(".text-box");
 const mapButtons = document.querySelectorAll(".tilemap-button");
-const strawpageBox = document.getElementById("strawpage-box");
-const strawpageButton = document.getElementById("strawpage-button");
-const strawpageStatus = document.getElementById("strawpage-status");
+const gimmickBox = document.getElementById("gimmick-box");
+const gimmickButton = document.getElementById("gimmick-button");
+const gimmickStatus = document.getElementById("gimmick-status");
 
 let mapWidth;
 let mapHeight;
 let tileDisplaySize;
 
-async function sendStrawpageMessage() {
-	const message = strawpageBox.value;
-	if (!message.trim() || strawpageButton.disabled) return;
+async function sendGimmickMessage() {
+	const message = gimmickBox.value;
+	if (!message.trim() || gimmickButton.disabled) return;
 
-	strawpageButton.disabled = true;
-	strawpageStatus.textContent = "Sending message.";
+	gimmickButton.disabled = true;
+	gimmickStatus.textContent = "Sending message.";
 	try {
-		const response = await fetch("/api/strawpage", {
+		const response = await fetch("/api/gimmick", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ message }),
@@ -33,22 +33,22 @@ async function sendStrawpageMessage() {
 			try {
 				result = responseText ? JSON.parse(responseText) : {};
 			} catch {
-				// Reverse proxies may return HTML or plain text instead of JSON.
+				// Reverse proxies may return HTML or plaintext instead of JSON
 			}
 			throw new Error(result.error || responseText.slice(0, 300) || `Message could not be sent (${response.status}).`);
 		}
 
-		strawpageBox.value = "";
-		strawpageStatus.textContent = "Message sent.";
+		gimmickBox.value = "";
+		gimmickStatus.textContent = "Message sent.";
 	} catch (error) {
 		console.error("Sending the message failed:", error);
-		strawpageStatus.textContent = error.message || "Message could not be sent. Please try again.";
+		gimmickStatus.textContent = error.message || "Message could not be sent. Please try again.";
 	} finally {
-		strawpageButton.disabled = false;
+		gimmickButton.disabled = false;
 	}
 }
 
-strawpageButton.addEventListener("click", sendStrawpageMessage);
+gimmickButton.addEventListener("click", sendGimmickMessage);
 
 function updateDisplaySize() {
 	tileDisplaySize = Math.min(maximumTileDisplaySize, window.innerWidth / minimumTilesAcross);
