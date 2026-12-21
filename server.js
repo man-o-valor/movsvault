@@ -113,7 +113,7 @@ async function handleSubmission(request, response) {
 	webhookUrl.searchParams.set("with_components", "true");
 	webhookUrl.searchParams.set("wait", "true");
 
-	console.log(`${ip} said:\n${body.message}`)
+	console.log(`${request} said:\n${body.message}`)
 	const ipColor = getIpColor(getClientIp(request));
 
 	const discordMessage = {
