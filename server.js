@@ -1,6 +1,8 @@
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
+const crypto = require("node:crypto");
+const csscolors = require('css-color-names');
 
 const rootDirectory = __dirname;
 const port = Number.parseInt(process.env.PORT ?? "3000", 10);
@@ -61,6 +63,32 @@ function getWebhookUrl() {
 	}
 }
 
+function getClientIp(request) {
+	const cloudflareIp = request.headers["cf-connecting-ip"];
+	if (typeof cloudflareIp === "string" && cloudflareIp.trim()) return cloudflareIp.trim();
+
+	const realIp = request.headers["x-real-ip"];
+	if (typeof realIp === "string" && realIp.trim()) return realIp.trim();
+
+	const forwardedFor = request.headers["x-forwarded-for"];
+	if (typeof forwardedFor === "string" && forwardedFor.trim()) {
+		return forwardedFor.split(",")[0].trim();
+	}
+
+	return request.socket.remoteAddress ?? "unknown";
+}
+
+function getIpColor(ip) {
+	const colorNames = Object.keys(csscolors).filter((name) => /^#[0-9a-f]{6}$/i.test(csscolors[name]));
+	const digest = crypto.createHash("sha256").update(ip).digest();
+	const colorName = colorNames[digest.readUInt32BE(0) % colorNames.length];
+	const hex = csscolors[colorName].replace("#", "");
+	return {
+		name: colorName,
+		accentColor: Number.parseInt(hex, 16),
+	};
+}
+
 async function handleSubmission(request, response) {
 	if (request.headers["content-type"]?.split(";")[0] !== "application/json") {
 		return sendJson(response, 415, { error: "Expected a JSON request." });
@@ -84,15 +112,28 @@ async function handleSubmission(request, response) {
 	webhookUrl.searchParams.set("with_components", "true");
 	webhookUrl.searchParams.set("wait", "true");
 
+	const ipColor = getIpColor(getClientIp(request));
+
 	const discordMessage = {
 		flags: 1 << 15,
 		allowed_mentions: { parse: [] },
 		components: [
-			{
-				type: 17,
-				components: [{ type: 10, content: body.message }],
+    {
+        "type": 17,
+        "accent_color": ipColor.accentColor,
+        "spoiler": false,
+        "components": [
+            {
+                "type": 10,
+                "content": body.message
 			},
-		],
+            {
+                "type": 10,
+                "content": `-# Sent by: ${ipColor.name}`
+            }
+        ]
+    }
+]
 	};
 
 	try {
