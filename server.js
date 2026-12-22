@@ -41,7 +41,7 @@ async function readJsonBody(request) {
 	let size = 0;
 	for await (const chunk of request) {
 		size += chunk.length;
-		if (size > 16_384) throw new Error("Request body too large.");
+		if (size > 2 * 1024 * 1024) throw new Error("Request body too large.");
 		chunks.push(chunk);
 	}
 	return JSON.parse(Buffer.concat(chunks).toString("utf8"));
@@ -102,10 +102,6 @@ async function handleSubmission(request, response) {
 		return sendJson(response, 400, { error: "Invalid request body." });
 	}
 
-	if (body?.message == undefined || typeof body.message !== "string" || !body.message.trim() || body.message.length > 2000) {
-		return sendJson(response, 400, { error: "Message must contain 1 to 2000 characters." });
-	}
-
 	const webhookUrl = getWebhookUrl();
 	if (!webhookUrl) {
 		return sendJson(response, 500, { error: "The Discord webhook is not configured." });
@@ -114,37 +110,90 @@ async function handleSubmission(request, response) {
 	webhookUrl.searchParams.set("wait", "true");
 
 	let ip = getClientIp(request);
-	console.log(`${ip} said:\n${body.message}`);
 	const ipColor = getIpColor(ip);
+	let discordMessage;
+	let drawingBuffer = null;
 
-	const discordMessage = {
-		flags: 1 << 15,
-		allowed_mentions: { parse: [] },
-		components: [
-    {
-        "type": 17,
-        "accent_color": ipColor.accentColor,
-        "spoiler": false,
-        "components": [
-            {
-                "type": 10,
-                "content": body.message
-			},
-            {
-                "type": 10,
-                "content": `-# Sent by: ${ipColor.name}`
-            }
-        ]
-    }
-]
-	};
+	if (body?.type === "drawing") {
+		if (typeof body.image !== "string") {
+			return sendJson(response, 400, { error: "A drawing image is required." });
+		}
+		const imageMatch = body.image.match(/^data:image\/png;base64,(.+)$/);
+		if (!imageMatch) {
+			return sendJson(response, 400, { error: "The drawing must be a PNG image." });
+		}
+		drawingBuffer = Buffer.from(imageMatch[1], "base64");
+		if (
+			drawingBuffer.length === 0 ||
+			drawingBuffer.length > 4 * 1024 * 1024 ||
+			drawingBuffer[0] !== 0x89 ||
+			drawingBuffer[1] !== 0x50 ||
+			drawingBuffer[2] !== 0x4e ||
+			drawingBuffer[3] !== 0x47
+		) {
+			return sendJson(response, 400, { error: "Invalid drawing image." });
+		}
+		discordMessage = {
+			flags: 1 << 15,
+			allowed_mentions: { parse: [] },
+			components: [
+				{
+					type: 17,
+					accent_color: ipColor.accentColor,
+					spoiler: false,
+					components: [
+						{
+							type: 12,
+							items: [
+								{
+									media: { url: "attachment://drawing.png" },
+									description: null,
+									spoiler: false,
+								},
+							],
+						},
+						{ type: 10, content: `-# sent by ${ipColor.name}` },
+					],
+				},
+			],
+		};
+	} else {
+		if (typeof body.message !== "string" || !body.message.trim() || body.message.length > 2000) {
+			return sendJson(response, 400, { error: "Message must contain 1 to 2000 characters." });
+		}
+		console.log(`${ip} said:\n${body.message}`);
+		discordMessage = {
+			flags: 1 << 15,
+			allowed_mentions: { parse: [] },
+			components: [
+				{
+					type: 17,
+					accent_color: ipColor.accentColor,
+					spoiler: false,
+					components: [
+						{ type: 10, content: body.message },
+						{ type: 10, content: `-# Sent by: ${ipColor.name}` },
+					],
+				},
+			],
+		};
+	}
 
 	try {
-		const discordResponse = await fetch(webhookUrl, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(discordMessage),
-		});
+		let requestOptions;
+		if (drawingBuffer) {
+			const form = new FormData();
+			form.set("payload_json", JSON.stringify(discordMessage));
+			form.set("files[0]", new Blob([new Uint8Array(drawingBuffer)], { type: "image/png" }), "drawing.png");
+			requestOptions = { method: "POST", body: form };
+		} else {
+			requestOptions = {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(discordMessage),
+			};
+		}
+		const discordResponse = await fetch(webhookUrl, requestOptions);
 		if (!discordResponse.ok) {
 			const responseBody = await discordResponse.text();
 			let discordError = "Discord could not accept the message.";

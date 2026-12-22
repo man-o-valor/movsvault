@@ -10,22 +10,261 @@ const mapButtons = document.querySelectorAll(".tilemap-button");
 const gimmickBox = document.getElementById("gimmick-box");
 const gimmickButton = document.getElementById("gimmick-button");
 const gimmickStatus = document.getElementById("gimmick-status");
+const gimmickShell = document.getElementById("gimmick-shell");
+const gimmickTextTab = document.getElementById("gimmick-text-tab");
+const gimmickDrawingTab = document.getElementById("gimmick-drawing-tab");
+const gimmickTextPanel = document.getElementById("gimmick-text-panel");
+const gimmickDrawingPanel = document.getElementById("gimmick-drawing-panel");
+const gimmickDrawing = document.getElementById("gimmick-drawing");
+const gimmickDrawingContext = gimmickDrawing.getContext("2d");
+const gimmickSidebar = document.getElementById("gimmick-sidebar");
+const gimmickColorButton = document.getElementById("gimmick-color");
+const gimmickCurrentColor = document.getElementById("gimmick-current-color");
+const gimmickBrushButton = document.getElementById("gimmick-brush");
+const gimmickUndoButton = document.getElementById("gimmick-undo");
+const gimmickRedoButton = document.getElementById("gimmick-redo");
 
 let mapWidth;
 let mapHeight;
 let tileDisplaySize;
+let activeGimmickMode = "text";
+let isDrawing = false;
+let previousDrawingPoint = null;
+let drawingStrokeCount = 0;
+let drawingColor = "#1b1b1b";
+let brushIndex = 1;
+const brushModes = [
+	{ label: "1x1 square", size: 1, shape: "square" },
+	{ label: "2x2 square", size: 2, shape: "square" },
+	{ label: "3x3 square", size: 3, shape: "square" },
+	{ label: "3x3 diamond", size: 3, shape: "diamond" },
+	{ label: "4x4 square", size: 4, shape: "square" },
+	{ label: "4x4 circle", size: 4, shape: "circle" },
+	{ label: "5x5 square", size: 5, shape: "square" },
+	{ label: "5x5 circle", size: 5, shape: "circle" },
+];
+const drawingHistory = [];
+const drawingRedoHistory = [];
+const maximumDrawingHistory = 20;
+
+gimmickDrawingContext.imageSmoothingEnabled = false;
+gimmickDrawingContext.fillStyle = "#ffffff";
+gimmickDrawingContext.fillRect(0, 0, gimmickDrawing.width, gimmickDrawing.height);
+gimmickCurrentColor.style.background = drawingColor;
+gimmickBrushButton.setAttribute("aria-label", `Current brush: ${brushModes[brushIndex].label}`);
+
+function snapshotDrawing() {
+	drawingHistory.push(gimmickDrawingContext.getImageData(0, 0, gimmickDrawing.width, gimmickDrawing.height));
+	if (drawingHistory.length > maximumDrawingHistory) drawingHistory.shift();
+	drawingRedoHistory.length = 0;
+}
+
+snapshotDrawing();
+
+function setGimmickMode(mode) {
+	activeGimmickMode = mode;
+	const isText = mode === "text";
+	gimmickTextPanel.hidden = !isText;
+	gimmickDrawingPanel.hidden = isText;
+	gimmickSidebar.hidden = isText;
+	gimmickTextTab.classList.toggle("active", isText);
+	gimmickDrawingTab.classList.toggle("active", !isText);
+	gimmickTextTab.setAttribute("aria-selected", String(isText));
+	gimmickDrawingTab.setAttribute("aria-selected", String(!isText));
+}
+
+gimmickTextTab.addEventListener("click", () => setGimmickMode("text"));
+gimmickDrawingTab.addEventListener("click", () => setGimmickMode("drawing"));
+
+function getDrawingPoint(event) {
+	const bounds = gimmickDrawing.getBoundingClientRect();
+	return {
+		x: Math.floor(((event.clientX - bounds.left) / bounds.width) * gimmickDrawing.width),
+		y: Math.floor(((event.clientY - bounds.top) / bounds.height) * gimmickDrawing.height),
+	};
+}
+
+function drawDrawingSquare(point) {
+	const brush = brushModes[brushIndex];
+	const size = brush.size;
+	const startX = point.x - Math.floor(size / 2);
+	const startY = point.y - Math.floor(size / 2);
+	gimmickDrawingContext.fillStyle = drawingColor;
+
+	for (let y = 0; y < size; y += 1) {
+		for (let x = 0; x < size; x += 1) {
+			let drawPixel = brush.shape === "square";
+			if (brush.shape === "diamond") {
+				drawPixel = Math.abs(x - (size - 1) / 2) + Math.abs(y - (size - 1) / 2) <= (size - 1) / 2;
+			}
+			if (brush.shape === "circle") {
+				const center = (size - 1) / 2;
+				drawPixel = Math.hypot(x - center, y - center) <= (size / 2);
+			}
+			if (!drawPixel) continue;
+			const canvasX = startX + x;
+			const canvasY = startY + y;
+			if (canvasX >= 0 && canvasX < gimmickDrawing.width && canvasY >= 0 && canvasY < gimmickDrawing.height) {
+				gimmickDrawingContext.fillRect(canvasX, canvasY, 1, 1);
+			}
+		}
+	}
+}
+
+function drawDrawingSegment(from, to) {
+	const deltaX = Math.abs(to.x - from.x);
+	const stepX = from.x < to.x ? 1 : -1;
+	const deltaY = -Math.abs(to.y - from.y);
+	const stepY = from.y < to.y ? 1 : -1;
+	let error = deltaX + deltaY;
+	let x = from.x;
+	let y = from.y;
+
+	while (true) {
+		drawDrawingSquare({ x, y });
+		if (x === to.x && y === to.y) break;
+		const doubledError = error * 2;
+		if (doubledError >= deltaY) {
+			error += deltaY;
+			x += stepX;
+		}
+		if (doubledError <= deltaX) {
+			error += deltaX;
+			y += stepY;
+		}
+	}
+}
+
+gimmickDrawing.addEventListener("pointerdown", (event) => {
+	isDrawing = true;
+	gimmickDrawing.setPointerCapture(event.pointerId);
+	previousDrawingPoint = getDrawingPoint(event);
+	drawDrawingSquare(previousDrawingPoint);
+	drawingStrokeCount += 1;
+});
+
+gimmickDrawing.addEventListener("pointermove", (event) => {
+	if (!isDrawing || !previousDrawingPoint) return;
+	const point = getDrawingPoint(event);
+	drawDrawingSegment(previousDrawingPoint, point);
+	previousDrawingPoint = point;
+});
+
+function stopDrawing(event) {
+	if (gimmickDrawing.hasPointerCapture(event.pointerId)) {
+		gimmickDrawing.releasePointerCapture(event.pointerId);
+	}
+	isDrawing = false;
+	previousDrawingPoint = null;
+	snapshotDrawing();
+}
+
+gimmickDrawing.addEventListener("pointerup", stopDrawing);
+gimmickDrawing.addEventListener("pointercancel", stopDrawing);
+
+gimmickBrushButton.addEventListener("click", () => {
+	brushIndex = (brushIndex + 1) % brushModes.length;
+	gimmickBrushButton.setAttribute("aria-label", `Current brush: ${brushModes[brushIndex].label}`);
+	drawGimmickSidebarIcon(gimmickBrushButton, brushIndex);
+});
+
+gimmickColorButton.addEventListener("click", async () => {
+	if (!window.EyeDropper) {
+		gimmickStatus.textContent = "Eyedropper is not supported by this browser.";
+		return;
+	}
+	try {
+		const result = await new EyeDropper().open();
+		drawingColor = result.sRGBHex;
+		gimmickCurrentColor.style.background = drawingColor;
+	} catch {
+		// The eyedropper was cancelled
+	}
+});
+
+function undoDrawing() {
+	if (drawingHistory.length <= 1) return;
+	drawingRedoHistory.push(drawingHistory.pop());
+	drawingStrokeCount = Math.max(0, drawingStrokeCount - 1);
+	gimmickDrawingContext.putImageData(drawingHistory[drawingHistory.length - 1], 0, 0);
+}
+
+function redoDrawing() {
+	if (!drawingRedoHistory.length) return;
+	const state = drawingRedoHistory.pop();
+	drawingHistory.push(state);
+	if (drawingHistory.length > maximumDrawingHistory) drawingHistory.shift();
+	drawingStrokeCount += 1;
+	gimmickDrawingContext.putImageData(state, 0, 0);
+}
+
+gimmickUndoButton.addEventListener("click", undoDrawing);
+gimmickRedoButton.addEventListener("click", redoDrawing);
+
+document.addEventListener("keydown", (event) => {
+	if (!(event.ctrlKey || event.metaKey)) return;
+	const key = event.key.toLowerCase();
+	if (key === "z") {
+		event.preventDefault();
+		if (event.shiftKey) redoDrawing();
+		else undoDrawing();
+	} else if (key === "y") {
+		event.preventDefault();
+		redoDrawing();
+	}
+});
 
 async function sendGimmickMessage() {
-	const message = gimmickBox.value;
-	if (!message.trim() || gimmickButton.disabled) return;
+	if (activeGimmickMode === "drawing") {
+		if (drawingStrokeCount < 1) {
+			gimmickStatus.textContent = "Make at least one stroke before sending.";
+			return;
+		}
+	} else {
+		const message = gimmickBox.value;
+		if (!message.trim() || gimmickButton.disabled) return;
+	}
+	if (gimmickButton.disabled) return;
 
 	gimmickButton.disabled = true;
 	gimmickStatus.textContent = "Sending message.";
 	try {
+		let body;
+		if (activeGimmickMode === "drawing") {
+			const scaledDrawing = document.createElement("canvas");
+			scaledDrawing.width = gimmickDrawing.width * 5;
+			scaledDrawing.height = gimmickDrawing.height * 5;
+			const scaledContext = scaledDrawing.getContext("2d");
+			scaledContext.imageSmoothingEnabled = false;
+			scaledContext.drawImage(gimmickDrawing, 0, 0, scaledDrawing.width, scaledDrawing.height);
+			const drawingBlob = await new Promise((resolve, reject) => {
+				scaledDrawing.toBlob((blob) => {
+					if (blob) resolve(blob);
+					else reject(new Error("Could not create the drawing image."));
+				}, "image/png");
+			});
+
+			const downloadUrl = URL.createObjectURL(drawingBlob);
+			const downloadLink = document.createElement("a");
+			downloadLink.href = downloadUrl;
+			downloadLink.download = "movsvault-art.png";
+			downloadLink.click();
+			setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
+
+			const drawingUrl = await new Promise((resolve, reject) => {
+				const reader = new FileReader();
+				reader.onload = () => resolve(reader.result);
+				reader.onerror = () => reject(new Error("Could not read the drawing image."));
+				reader.readAsDataURL(drawingBlob);
+			});
+			body = { type: "drawing", image: drawingUrl };
+		} else {
+			body = { message: gimmickBox.value };
+		}
 		const response = await fetch("/api/gimmick", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ message }),
+			body: JSON.stringify(body),
 		});
 		if (!response.ok) {
 			const responseText = await response.text();
@@ -38,7 +277,16 @@ async function sendGimmickMessage() {
 			throw new Error(result.error || responseText.slice(0, 300) || `Message could not be sent (${response.status}).`);
 		}
 
-		gimmickBox.value = "";
+		if (activeGimmickMode === "text") {
+			gimmickBox.value = "";
+		} else {
+			gimmickDrawingContext.fillStyle = "#ffffff";
+			gimmickDrawingContext.fillRect(0, 0, gimmickDrawing.width, gimmickDrawing.height);
+			drawingHistory.length = 0;
+			drawingRedoHistory.length = 0;
+			drawingStrokeCount = 0;
+			snapshotDrawing();
+		}
 		gimmickStatus.textContent = "Message sent.";
 	} catch (error) {
 		console.error("Sending the message failed:", error);
@@ -61,6 +309,11 @@ function updateDisplaySize() {
 		textBox.style.width = `${Number.parseFloat(textBox.dataset.gridWidth) * tileDisplaySize}px`;
 		textBox.style.height = `${Number.parseFloat(textBox.dataset.gridHeight) * tileDisplaySize}px`;
 	}
+
+	gimmickShell.style.left = `${Number.parseFloat(gimmickShell.dataset.gridX) * tileDisplaySize}px`;
+	gimmickShell.style.top = `${Number.parseFloat(gimmickShell.dataset.gridY) * tileDisplaySize}px`;
+	gimmickShell.style.width = `${Number.parseFloat(gimmickShell.dataset.gridWidth) * tileDisplaySize}px`;
+	gimmickShell.style.height = `${Number.parseFloat(gimmickShell.dataset.gridHeight) * tileDisplaySize}px`;
 
 	for (const button of mapButtons) {
 		button.style.left = `${Number.parseFloat(button.dataset.gridX) * tileDisplaySize}px`;
@@ -248,6 +501,33 @@ function initializeMapButtons(columns, rows) {
 	}
 }
 
+function initializeGimmickSidebarTextures() {
+	drawGimmickSidebarIcon(gimmickBrushButton, brushIndex);
+	drawGimmickSidebarIcon(gimmickUndoButton, 8);
+	drawGimmickSidebarIcon(gimmickRedoButton, 9);
+}
+
+function drawGimmickSidebarIcon(button, iconIndex) {
+	const texture = button.querySelector("canvas");
+	if (!texture) return;
+	const context = texture.getContext("2d");
+	const column = iconIndex % 3;
+	const row = Math.floor(iconIndex / 3);
+	context.imageSmoothingEnabled = false;
+	context.clearRect(0, 0, texture.width, texture.height);
+	context.drawImage(
+		tileset,
+		144 + column * 5,
+		80 + row * 5,
+		5,
+		5,
+		0,
+		0,
+		texture.width,
+		texture.height,
+	);
+}
+
 async function renderMap(mapLayers) {
 	if (mapLayers.some((layer) => typeof layer !== "string")) {
 		throw new Error("Every tilemap layer must be a multiline string.");
@@ -311,6 +591,7 @@ async function renderMap(mapLayers) {
 	const columns = Math.floor(tileset.width / tileSize);
 	const rows = Math.floor(tileset.height / tileSize);
 	initializeMapButtons(columns, rows);
+	initializeGimmickSidebarTextures();
 
 	const animationStart = performance.now();
 	const animationDelays = new Set();

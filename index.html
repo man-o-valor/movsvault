@@ -21,17 +21,45 @@
 					>
 				</p>-->
 			</div>
-			<textarea
-				id="gimmick-box"
-				class="text-box editable-text-box"
+			<div
+				id="gimmick-shell"
+				class="gimmick-shell"
 				data-grid-x="17.5"
 				data-grid-y="31.5"
 				data-grid-width="10"
-				data-grid-height="5.5"
-				aria-label="Anonymous message box"
-				placeholder="Send me an anonymous message!"
-				maxlength="2000"
-			></textarea>
+				data-grid-height="6.5"
+			>
+				<div id="gimmick-sidebar" class="gimmick-sidebar" hidden>
+					<button id="gimmick-color" class="gimmick-color-button" type="button" aria-label="Choose drawing color">
+						<span id="gimmick-current-color" class="gimmick-current-color"></span>
+					</button>
+					<button id="gimmick-brush" class="gimmick-sidebar-button" type="button" aria-label="Current brush: 2x2 square">
+						<canvas class="gimmick-sidebar-texture" width="5" height="5" aria-hidden="true"></canvas>
+					</button>
+					<button id="gimmick-undo" class="gimmick-sidebar-button" type="button" aria-label="Undo">
+						<canvas class="gimmick-sidebar-texture" width="5" height="5" aria-hidden="true"></canvas>
+					</button>
+					<button id="gimmick-redo" class="gimmick-sidebar-button" type="button" aria-label="Redo">
+						<canvas class="gimmick-sidebar-texture" width="5" height="5" aria-hidden="true"></canvas>
+					</button>
+				</div>
+				<div class="gimmick-tabs" role="tablist" aria-label="Gimmick modes">
+					<button id="gimmick-text-tab" class="gimmick-tab active" type="button" role="tab" aria-selected="true" aria-controls="gimmick-text-panel">Message</button>
+					<button id="gimmick-drawing-tab" class="gimmick-tab" type="button" role="tab" aria-selected="false" aria-controls="gimmick-drawing-panel">Art</button>
+				</div>
+				<div id="gimmick-text-panel" class="gimmick-panel" role="tabpanel">
+					<textarea
+						id="gimmick-box"
+						class="gimmick-text-input"
+						aria-label="Anonymous message box"
+						placeholder="Send me an anonymous message!"
+						maxlength="2000"
+					></textarea>
+				</div>
+				<div id="gimmick-drawing-panel" class="gimmick-panel" role="tabpanel" hidden>
+					<canvas id="gimmick-drawing" width="160" height="94" aria-label="Drawing canvas"></canvas>
+				</div>
+			</div>
 			<button
 				id="gimmick-button"
 				type="button"
@@ -39,7 +67,7 @@
 				data-grid-x="28"
 				data-grid-y="31.5"
 				data-grid-width="2.5"
-				data-grid-height="5.5"
+				data-grid-height="6.5"
 				data-normal-slice="12,0"
 				data-hover-slice="15,0"
 				data-icon-tile="10,5"
@@ -53,7 +81,7 @@
 				type="button"
 				class="tilemap-button"
 				data-grid-x="17.5"
-				data-grid-y="37.5"
+				data-grid-y="38.5"
 				data-grid-width="4"
 				data-grid-height="2"
 				data-normal-slice="12,0"
@@ -68,7 +96,7 @@
 				type="button"
 				class="tilemap-button"
 				data-grid-x="22"
-				data-grid-y="37.5"
+				data-grid-y="38.5"
 				data-grid-width="4"
 				data-grid-height="2"
 				data-normal-slice="12,3"
@@ -83,7 +111,7 @@
 				type="button"
 				class="tilemap-button"
 				data-grid-x="26.5"
-				data-grid-y="37.5"
+				data-grid-y="38.5"
 				data-grid-width="4"
 				data-grid-height="2"
 				data-normal-slice="12,6"
@@ -201,7 +229,7 @@
 ┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼╭┴┘O...........├┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼
 ┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼╭┘..............├┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼
 ┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┤.............s.├┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼
-┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┤.*..........*..├┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼
+┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┤.*.............├┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼
 ┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┤..o*...........├┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼
 ┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┤...s..........O├┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼
 ┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┤..........^o...├┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼
@@ -232,8 +260,8 @@
 ┼┼┼┼┼┼┼┼┼┼┼┼╰┬┐..................... ....├┼┼┼┼┼┼
 ┼┼┼┼┼┼┼┼┼┼┼┼┼┼╰┬┐.......................^├┼┼┼┼┼┼
 ┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┤......................o┌╯┼┼┼┼┼┼
-┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼╰┬┬┬┬┬┐..........s...*┌┬╯┼┼┼┼┼┼┼
-┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼╰┬┬┬┬┬┬┬┬┬┬┬┬┬┬┬╯┼┼┼┼┼┼┼┼┼
+┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┤................s...*┌┬╯┼┼┼┼┼┼┼
+┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼╰┬┬┬┬┬┬┬┬┬┬┬┬┬┬┬┬┬┬┬┬┬╯┼┼┼┼┼┼┼┼┼
 ┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼
 ┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼
 ┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼┼
