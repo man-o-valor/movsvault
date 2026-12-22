@@ -37,12 +37,12 @@ let brushIndex = 1;
 const brushModes = [
 	{ label: "1x1 square", size: 1, shape: "square" },
 	{ label: "2x2 square", size: 2, shape: "square" },
-	{ label: "3x3 square", size: 3, shape: "square" },
 	{ label: "3x3 diamond", size: 3, shape: "diamond" },
+	{ label: "3x3 square", size: 3, shape: "square" },
 	{ label: "4x4 circle", size: 4, shape: "circle" },
 	{ label: "4x4 square", size: 4, shape: "square" },
-	{ label: "5x5 square", size: 5, shape: "square" },
 	{ label: "5x5 circle", size: 5, shape: "circle" },
+	{ label: "5x5 square", size: 5, shape: "square" },
 ];
 const drawingHistory = [];
 const drawingRedoHistory = [];

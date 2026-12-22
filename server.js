@@ -172,7 +172,7 @@ async function handleSubmission(request, response) {
 					spoiler: false,
 					components: [
 						{ type: 10, content: body.message },
-						{ type: 10, content: `-# Sent by: ${ipColor.name}` },
+						{ type: 10, content: `-# sent by ${ipColor.name}` },
 					],
 				},
 			],
