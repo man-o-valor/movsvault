@@ -191,6 +191,14 @@ h1 {
 	background: #1b1b1b;
 }
 
+#gimmick-color-picker {
+	position: fixed;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
+	pointer-events: none;
+}
+
 .gimmick-sidebar-texture {
 	display: block;
 	width: calc(var(--tile-display-size, 50px) * 5 / 16);

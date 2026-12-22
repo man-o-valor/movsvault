@@ -20,6 +20,7 @@ const gimmickDrawingContext = gimmickDrawing.getContext("2d");
 const gimmickSidebar = document.getElementById("gimmick-sidebar");
 const gimmickColorButton = document.getElementById("gimmick-color");
 const gimmickCurrentColor = document.getElementById("gimmick-current-color");
+const gimmickColorPicker = document.getElementById("gimmick-color-picker");
 const gimmickBrushButton = document.getElementById("gimmick-brush");
 const gimmickUndoButton = document.getElementById("gimmick-undo");
 const gimmickRedoButton = document.getElementById("gimmick-redo");
@@ -38,8 +39,8 @@ const brushModes = [
 	{ label: "2x2 square", size: 2, shape: "square" },
 	{ label: "3x3 square", size: 3, shape: "square" },
 	{ label: "3x3 diamond", size: 3, shape: "diamond" },
-	{ label: "4x4 square", size: 4, shape: "square" },
 	{ label: "4x4 circle", size: 4, shape: "circle" },
+	{ label: "4x4 square", size: 4, shape: "square" },
 	{ label: "5x5 square", size: 5, shape: "square" },
 	{ label: "5x5 circle", size: 5, shape: "circle" },
 ];
@@ -168,18 +169,17 @@ gimmickBrushButton.addEventListener("click", () => {
 	drawGimmickSidebarIcon(gimmickBrushButton, brushIndex);
 });
 
-gimmickColorButton.addEventListener("click", async () => {
-	if (!window.EyeDropper) {
-		gimmickStatus.textContent = "Eyedropper is not supported by this browser.";
-		return;
-	}
-	try {
-		const result = await new EyeDropper().open();
-		drawingColor = result.sRGBHex;
-		gimmickCurrentColor.style.background = drawingColor;
-	} catch {
-		// The eyedropper was cancelled
-	}
+gimmickColorButton.addEventListener("click", () => {
+	gimmickColorPicker.click();
+});
+
+gimmickColorPicker.addEventListener("input", () => {
+	drawingColor = gimmickColorPicker.value;
+	gimmickCurrentColor.style.background = drawingColor;
+});
+gimmickColorPicker.addEventListener("change", () => {
+	drawingColor = gimmickColorPicker.value;
+	gimmickCurrentColor.style.background = drawingColor;
 });
 
 function undoDrawing() {
