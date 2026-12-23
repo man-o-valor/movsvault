@@ -120,7 +120,7 @@ async function readJsonBody(request) {
 
 function getWebhookUrl() {
 	try {
-		const webhookUrl = new URL("https://discord.com/api/webhooks/1568354927728926741/cfTq7fjeVxFm_WtEZii8tmTrQUx6rmO8GA24Zzr1CvV2HezrNOdLlekx7C0cBzrjqqwz");
+		const webhookUrl = new URL(process.env.DISCORD_WEBHOOK_URL);
 		const allowedWebhookHosts = new Set(["discord.com", "discordapp.com", "ptb.discord.com", "canary.discord.com"]);
 		if (
 			webhookUrl.protocol !== "https:" ||
