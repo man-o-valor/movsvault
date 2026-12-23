@@ -7,8 +7,5 @@
 	},
 	"engines": {
 		"node": ">=18"
-	},
-	"dependencies": {
-		"css-color-names": "^1.0.1"
 	}
 }

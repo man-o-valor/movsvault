@@ -2,10 +2,12 @@ const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const csscolors = require('css-color-names');
 
 const rootDirectory = __dirname;
 const port = Number.parseInt(process.env.PORT ?? "3000", 10);
+const ipColorsPath = path.join(rootDirectory, "ip-colors.json");
+const ipHashKeyPath = path.join(rootDirectory, ".ip-color-hash-key");
+const randomColorUrl = "https://colornames.org/random/json/";
 const contentTypes = {
 	".css": "text/css; charset=utf-8",
 	".html": "text/html; charset=utf-8",
@@ -31,6 +33,75 @@ function loadLocalEnvironment() {
 
 loadLocalEnvironment();
 
+function loadOrCreateIpHashKey() {
+	if (fs.existsSync(ipHashKeyPath)) {
+		const key = fs.readFileSync(ipHashKeyPath, "utf8").trim();
+		if (/^[0-9a-f]{64}$/i.test(key)) return Buffer.from(key, "hex");
+	}
+	const key = crypto.randomBytes(32);
+	fs.writeFileSync(ipHashKeyPath, key.toString("hex"), { mode: 0o600 });
+	return key;
+}
+
+const ipHashKey = loadOrCreateIpHashKey();
+
+function loadIpColors() {
+	if (!fs.existsSync(ipColorsPath)) return {};
+	try {
+		const colors = JSON.parse(fs.readFileSync(ipColorsPath, "utf8"));
+		return colors && typeof colors === "object" && !Array.isArray(colors) ? colors : {};
+	} catch (error) {
+		console.error("Could not read ip-colors.json:", error.message);
+		return {};
+	}
+}
+
+let ipColors = loadIpColors();
+const pendingIpColors = new Map();
+
+function saveIpColors() {
+	const temporaryPath = `${ipColorsPath}.tmp`;
+	fs.writeFileSync(temporaryPath, `${JSON.stringify(ipColors, null, 2)}\n`);
+	fs.renameSync(temporaryPath, ipColorsPath);
+}
+
+function hashIp(ip) {
+	return crypto.createHmac("sha256", ipHashKey).update(ip).digest("hex");
+}
+
+async function requestRandomColor() {
+	const response = await fetch(randomColorUrl, { signal: AbortSignal.timeout(10_000) });
+	if (!response.ok) throw new Error(`Color service returned HTTP ${response.status}.`);
+	const color = await response.json();
+	if (
+		typeof color?.name !== "string" ||
+		typeof color?.hexCode !== "string" ||
+		!/^[0-9a-f]{6}$/i.test(color.hexCode)
+	) {
+		throw new Error("Color service returned invalid data.");
+	}
+	return { name: color.name, hexCode: color.hexCode.toLowerCase() };
+}
+
+async function getIpColor(ip) {
+	const hashedIp = hashIp(ip);
+	if (ipColors[hashedIp]?.name && ipColors[hashedIp]?.hexCode) return ipColors[hashedIp];
+	if (pendingIpColors.has(hashedIp)) return pendingIpColors.get(hashedIp);
+
+	const assignment = (async () => {
+		const color = await requestRandomColor();
+		ipColors[hashedIp] = color;
+		saveIpColors();
+		return color;
+	})();
+	pendingIpColors.set(hashedIp, assignment);
+	try {
+		return await assignment;
+	} finally {
+		pendingIpColors.delete(hashedIp);
+	}
+}
+
 function sendJson(response, statusCode, body) {
 	response.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
 	response.end(JSON.stringify(body));
@@ -49,7 +120,7 @@ async function readJsonBody(request) {
 
 function getWebhookUrl() {
 	try {
-		const webhookUrl = new URL(process.env.DISCORD_WEBHOOK_URL);
+		const webhookUrl = new URL("https://discord.com/api/webhooks/1568354927728926741/cfTq7fjeVxFm_WtEZii8tmTrQUx6rmO8GA24Zzr1CvV2HezrNOdLlekx7C0cBzrjqqwz");
 		const allowedWebhookHosts = new Set(["discord.com", "discordapp.com", "ptb.discord.com", "canary.discord.com"]);
 		if (
 			webhookUrl.protocol !== "https:" ||
@@ -79,17 +150,6 @@ function getClientIp(request) {
 	return request.socket.remoteAddress ?? "unknown";
 }
 
-function getIpColor(ip) {
-	const colorNames = Object.keys(csscolors).filter((name) => /^#[0-9a-f]{6}$/i.test(csscolors[name]));
-	const digest = crypto.createHash("sha256").update(ip).digest();
-	const colorName = colorNames[digest.readUInt32BE(0) % colorNames.length];
-	const hex = csscolors[colorName].replace("#", "");
-	return {
-		name: colorName,
-		accentColor: Number.parseInt(hex, 16),
-	};
-}
-
 async function handleSubmission(request, response) {
 	if (request.headers["content-type"]?.split(";")[0] !== "application/json") {
 		return sendJson(response, 415, { error: "Expected a JSON request." });
@@ -110,7 +170,14 @@ async function handleSubmission(request, response) {
 	webhookUrl.searchParams.set("wait", "true");
 
 	let ip = getClientIp(request);
-	const ipColor = getIpColor(ip);
+	let ipColor;
+	try {
+		ipColor = await getIpColor(ip);
+	} catch (error) {
+		console.error("Could not assign a random color:", error.message);
+		return sendJson(response, 502, { error: "Could not assign a sender color." });
+	}
+	const accentColor = Number.parseInt(ipColor.hexCode, 16);
 	let discordMessage;
 	let drawingBuffer = null;
 
@@ -139,7 +206,7 @@ async function handleSubmission(request, response) {
 			components: [
 				{
 					type: 17,
-					accent_color: ipColor.accentColor,
+					accent_color: accentColor,
 					spoiler: false,
 					components: [
 						{
@@ -168,7 +235,7 @@ async function handleSubmission(request, response) {
 			components: [
 				{
 					type: 17,
-					accent_color: ipColor.accentColor,
+					accent_color: accentColor,
 					spoiler: false,
 					components: [
 						{ type: 10, content: body.message },

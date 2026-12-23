@@ -1,3 +1,5 @@
 .env
+.ip-color-hash-key
+ip-colors.json
 node_modules
 package-lock.json
