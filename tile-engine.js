@@ -54,6 +54,35 @@ gimmickDrawingContext.fillRect(0, 0, gimmickDrawing.width, gimmickDrawing.height
 gimmickCurrentColor.style.background = drawingColor;
 gimmickBrushButton.setAttribute("aria-label", `Current brush: ${brushModes[brushIndex].label}`);
 
+let theme = "default";
+let tilesetName = "default";
+const now = new Date();
+
+if (now.getMonth() === 11) {
+	theme = "winter";
+}
+
+document.documentElement.dataset.theme = theme;
+
+const heading = document.querySelector("#movsvault-title");
+switch (theme) {
+	case "winter":
+		heading.textContent = "Mov's JOLLY Vau.lt";
+		tilesetName = "winter";
+		let h1 = document.querySelector("h1");
+		let textBoxes = document.querySelector(".text-box");
+		let gimmickShell = document.querySelector(".gimmick-shell");
+		let gimmickSidebar = document.querySelector(".gimmick-sidebar");
+		let tilemapButton = document.querySelector(".tilemap-button");
+		h1.style["background-color"] = "#f1f3f6";
+		textBoxes.style.outline = "calc(var(--tile-display-size, 50px) / 8) solid #f1f3f6";
+		gimmickShell.style.outline = "calc(var(--tile-display-size, 50px) / 8) solid #f1f3f6";
+		gimmickSidebar.style.outline = "calc(var(--tile-display-size, 50px) * 2 / 16) solid #f1f3f6";
+		mapButtons.forEach((tilemapButton) => {
+			tilemapButton.style.outline = "calc(var(--tile-display-size, 50px) / 8) solid #f1f3f6";
+		});
+}
+
 function snapshotDrawing() {
 	drawingHistory.push(gimmickDrawingContext.getImageData(0, 0, gimmickDrawing.width, gimmickDrawing.height));
 	if (drawingHistory.length > maximumDrawingHistory) drawingHistory.shift();
@@ -100,7 +129,7 @@ function drawDrawingSquare(point) {
 			}
 			if (brush.shape === "circle") {
 				const center = (size - 1) / 2;
-				drawPixel = Math.hypot(x - center, y - center) <= (size / 2);
+				drawPixel = Math.hypot(x - center, y - center) <= size / 2;
 			}
 			if (!drawPixel) continue;
 			const canvasX = startX + x;
@@ -515,17 +544,7 @@ function drawGimmickSidebarIcon(button, iconIndex) {
 	const row = Math.floor(iconIndex / 3);
 	context.imageSmoothingEnabled = false;
 	context.clearRect(0, 0, texture.width, texture.height);
-	context.drawImage(
-		tileset,
-		144 + column * 5,
-		80 + row * 5,
-		5,
-		5,
-		0,
-		0,
-		texture.width,
-		texture.height,
-	);
+	context.drawImage(tileset, 144 + column * 5, 80 + row * 5, 5, 5, 0, 0, texture.width, texture.height);
 }
 
 async function renderMap(mapLayers) {
@@ -585,7 +604,7 @@ async function renderMap(mapLayers) {
 	await new Promise((resolve, reject) => {
 		tileset.onload = resolve;
 		tileset.onerror = reject;
-		tileset.src = "tilesets/tileset-winter.png";
+		tileset.src = `tilesets/tileset-${tilesetName}.png`;
 	});
 
 	const columns = Math.floor(tileset.width / tileSize);
